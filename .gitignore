@@ -1,19 +1,21 @@
-﻿# Python
+# Python
 .venv/
 __pycache__/
 *.pyc
 .env
 
-# Node
+# Node / Next.js
 node_modules/
 .next/
 out/
 dist/
+build/
+
+# Logs
+*.log
+dev-server.log
+dev-server-error.log
 
 # OS
 .DS_Store
 Thumbs.db
-
-dev-server.log
-dev-server-error.log
-*.log
