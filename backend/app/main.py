@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
@@ -26,3 +26,21 @@ def create_med(medication: MedicationCreate):
     new_med = {"id": len(meds_list) + 1, "name": medication.name}
     meds_list.append(new_med)
     return new_med
+
+@app.get("/medications/{med_id}")
+def get_med(med_id: int):
+    for med in meds_list:
+        if med_id == med["id"]:
+            return med    
+    
+    raise HTTPException(
+        status_code=404,
+        detail="Medication not found"
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["id"] == med_id
+    assert data["name"] == "Aspirin"
