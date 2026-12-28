@@ -19,6 +19,11 @@ def restore_meds():
 
 client = TestClient(app)
 
+def fetch_json(url):
+    response = client.get(url)
+    assert response.status_code == 200
+    return response.json()
+
 @pytest.mark.parametrize(
     "med_id, expected_name",
     [
@@ -51,8 +56,9 @@ def test_get_med_not_found(med_id):
 def test_get_med_invalid_id(med_id):
     url = f"/medications/{med_id}"
     response = client.get(url)
-    data = response.json()
     assert response.status_code == 422
+
+    data = response.json()
     assert data["detail"][0]["type"] == "int_parsing"
     assert data["detail"][0]["loc"] == ["path","med_id"]
 
@@ -98,3 +104,127 @@ def test_delete_med(restore_meds):
     data = get_response2.json()
     assert data["id"] == 2
     assert data["name"] == "Metformin"
+
+def test_update_med(restore_meds):
+    url = "/medications/2"
+    payload = {"name": "Ibuprofen"}
+    response = client.patch(url, json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == 2
+    assert data["name"] == "Ibuprofen"
+
+    get_response = client.get(url)
+    assert get_response.status_code == 200
+    get_data = get_response.json()
+    assert get_data == data
+
+    url2 = "/medications/1"
+    get_response1 = client.get(url2)
+    assert get_response1.status_code == 200
+    get_data1 = get_response1.json()
+    assert get_data1 == {"id": 1, "name": "Aspirin"}
+
+def test_update_med_not_found(restore_meds):
+    get_url = "/medications"
+    get_response = client.get(get_url)
+    assert get_response.status_code == 200
+    before = get_response.json()
+
+    url = "/medications/999"
+    payload = {"name": "Ibuprofen"}
+    response = client.patch(url, json=payload)
+    assert response.status_code == 404
+    data = response.json()        
+    assert data["detail"] == "Medication not found"
+
+    get_response1 = client.get(get_url)
+    assert get_response1.status_code == 200
+    after = get_response1.json()
+    assert before == after
+
+@pytest.mark.parametrize("med_id", ["abc"])
+def test_update_med_invalid_id(restore_meds, med_id):
+    url = f"/medications/{med_id}"
+    payload = {"name": "Ibuprofen"}
+    response = client.patch(url, json=payload)
+    assert response.status_code == 422
+    
+    data = response.json()
+    assert len(data["detail"]) == 1
+    assert data["detail"][0]["type"] == "int_parsing"
+    assert data["detail"][0]["loc"] == ["path","med_id"]
+
+def test_update_med_empty_payload(restore_meds):
+    url = "/medications/1"
+    
+    before_response = client.get(url)
+    assert before_response.status_code == 200
+    before = before_response.json()
+    
+    payload = {}
+    response = client.patch(url, json=payload)
+    assert response.status_code == 200
+    data = response.json()    
+    assert data == before
+
+    after_response = client.get(url)
+    assert after_response.status_code == 200
+    after = after_response.json()
+    assert after == before
+
+@pytest.mark.parametrize("med_name", [None, "", " "])
+def test_update_med_invalid_name(restore_meds, med_name):
+    url = "/medications/1"
+    
+    before_response = client.get(url)
+    assert before_response.status_code == 200
+    before = before_response.json()
+    
+    payload = {"name": med_name}
+    response = client.patch(url, json=payload)
+    assert response.status_code == 422
+    data = response.json()
+    assert len(data["detail"]) == 1
+    assert data["detail"][0]["type"] == "value_error"
+    assert data["detail"][0]["loc"] == ["body","name"]
+
+    after_response = client.get(url)
+    assert after_response.status_code == 200
+    after = after_response.json()
+    assert after == before
+
+def test_update_med_idempotency(restore_meds):
+    url = "/medications/2"
+    payload = {"name": "Ibuprofen"}
+    response = client.patch(url, json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == 2
+    assert data["name"] == "Ibuprofen"
+    get_response = client.get(url)
+    assert get_response.status_code == 200
+    get_data = get_response.json()
+    assert get_data == data
+
+    get_url = "/medications"
+    idem_response = client.get(get_url)
+    assert idem_response.status_code == 200
+    before = idem_response.json()
+
+    for _ in range(2):
+        response = client.patch(url, json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["id"] == 2
+        assert data["name"] == "Ibuprofen"
+        get_response = client.get(url)
+        assert get_response.status_code == 200
+        get_data = get_response.json()
+        assert get_data == data
+
+        get_url = "/medications"
+        idem_response = client.get(get_url)
+        assert idem_response.status_code == 200
+        after = idem_response.json()
+        assert before == after

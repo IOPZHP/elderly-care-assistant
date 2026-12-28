@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+from typing import Optional
 
 app = FastAPI()
 
@@ -13,6 +14,16 @@ last_med_id = max((med["id"] for med in meds_list), default=0)
 
 class MedicationCreate(BaseModel):
     name: str
+
+class MedicationUpdate(BaseModel):
+    name: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value):
+        if value is None or value.strip() == "" :
+            raise ValueError("Medication name invalid")
+        return value
 
 @app.get("/")
 def root():
@@ -61,3 +72,15 @@ def del_med(med_id: int):
             detail="Medication not found"
         )
 
+@app.patch("/medications/{med_id}")
+def update_med(med_id: int, medication: MedicationUpdate):
+    for med in meds_list:
+        if med["id"] == med_id:
+            med.update(medication.model_dump(exclude_unset=True))
+            return med
+
+    raise HTTPException(
+            status_code=404,
+            detail="Medication not found"
+        )
+        
