@@ -8,6 +8,8 @@ meds_list = [
     {"id": 2, "name": "Metformin"}
 ]
 
+#兼容存在 ID 空缺的初始数据
+last_med_id = max((med["id"] for med in meds_list), default=0)
 
 class MedicationCreate(BaseModel):
     name: str
@@ -23,7 +25,9 @@ def get_meds():
 
 @app.post("/medications", status_code=201)
 def create_med(medication: MedicationCreate):
-    new_med = {"id": len(meds_list) + 1, "name": medication.name}
+    global last_med_id
+    last_med_id += 1
+    new_med = {"id": last_med_id, "name": medication.name}
     meds_list.append(new_med)
     return new_med
 
@@ -44,3 +48,16 @@ def get_med(med_id: int):
 
     assert data["id"] == med_id
     assert data["name"] == "Aspirin"
+
+@app.delete("/medications/{med_id}", status_code=204)
+def del_med(med_id: int):
+    for i, med in enumerate(meds_list):
+        if med_id == med["id"]:
+            meds_list.pop(i)
+            return 
+    
+    raise HTTPException(
+            status_code=404,
+            detail="Medication not found"
+        )
+

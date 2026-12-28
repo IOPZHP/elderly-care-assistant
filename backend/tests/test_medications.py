@@ -2,17 +2,20 @@ from fastapi.testclient import TestClient
 from copy import deepcopy
 from app.main import app, meds_list
 import pytest
+import app.main as main
 
 @pytest.fixture
 def restore_meds():
     # Setup：深拷贝当前药品列表
     backup = deepcopy(meds_list)
+    backup_id = main.last_med_id
 
     yield
     
     # Teardown：清空原列表并恢复备份数据
     meds_list.clear()
     meds_list.extend(backup)
+    main.last_med_id = backup_id
 
 client = TestClient(app)
 
@@ -77,3 +80,21 @@ def test_create_med(restore_meds, med_name):
 
     retrieved_med = get_response.json()
     assert retrieved_med == created_med
+
+def test_delete_med(restore_meds):
+    url = "/medications/1"
+    delete_response = client.delete(url)
+    
+    assert delete_response.status_code == 204
+    assert delete_response.content == b""
+
+    get_response1 = client.get(url)
+    assert get_response1.status_code == 404
+    assert get_response1.json()["detail"] == "Medication not found"
+
+    url = "/medications/2"
+    get_response2 = client.get(url)
+    assert get_response2.status_code == 200
+    data = get_response2.json()
+    assert data["id"] == 2
+    assert data["name"] == "Metformin"
