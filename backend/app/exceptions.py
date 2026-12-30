@@ -1,0 +1,2 @@
+class MedicationNotFoundError(Exception):
+    pass
